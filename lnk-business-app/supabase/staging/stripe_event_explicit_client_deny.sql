@@ -1,0 +1,1 @@
+create policy stripe_events_client_deny on lnk_core.stripe_events as restrictive for all to anon,authenticated using(false) with check(false);
