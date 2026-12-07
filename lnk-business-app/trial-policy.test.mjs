@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {trialWindow,entitlement} from "./trial-policy.mjs";
+const start="2026-12-08T12:00:00.000Z",now=Date.parse(start),day=86400000;
+const context={verified:true,member:true,trialStartedAt:start,serverNowMs:now};
+assert.equal(trialWindow(start).end,"2026-12-22T12:00:00.000Z");
+assert.equal(entitlement(context).daysRemaining,14);
+assert.equal(entitlement({...context,serverNowMs:now+14*day-1}).canWrite,true);
+assert.equal(entitlement({...context,serverNowMs:now+14*day}).canWrite,false);
+assert.equal(entitlement({...context,serverNowMs:now+14*day}).canExport,true);
+assert.equal(entitlement({...context,member:false}).status,"denied");
+assert.equal(entitlement({...context,verified:false}).status,"denied");
+assert.equal(entitlement({...context,trialStartedAt:null}).status,"eligible");
+assert.equal(entitlement({...context,serverNowMs:now-1}).status,"denied");
+assert.equal(entitlement({...context,serverNowMs:now+20*day,verifiedSubscriptionStatus:"active"}).status,"paid");
+assert.equal(entitlement({...context,serverNowMs:now+20*day,verifiedSubscriptionStatus:"trialing"}).status,"expired");
+assert.throws(()=>entitlement({...context,serverNowMs:undefined}));
+console.log("12 trial policy checks passed");
