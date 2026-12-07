@@ -1,0 +1,80 @@
+{
+  "mode": "test",
+  "account": "acct_1UFGZnKpQgXbrb0c",
+  "taxCode": "txcd_10103001",
+  "products": {
+    "start": {
+      "productId": "prod_VliazpeA6pGRos",
+      "prices": {
+        "year": {
+          "id": "price_1UkB9aKpQgXbrb0cTOGPrnlr",
+          "amountCents": 26999,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        },
+        "month": {
+          "id": "price_1UkB8wKpQgXbrb0cjTau8qiY",
+          "amountCents": 2499,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        }
+      }
+    },
+    "pro": {
+      "productId": "prod_VliafVkswkYCEp",
+      "prices": {
+        "year": {
+          "id": "price_1UkB9TKpQgXbrb0cRcgjOtbT",
+          "amountCents": 49999,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        },
+        "month": {
+          "id": "price_1UkB98KpQgXbrb0cRqHvUcqz",
+          "amountCents": 4599,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        }
+      }
+    },
+    "gastro": {
+      "productId": "prod_VliaunhhJ01Fyy",
+      "prices": {
+        "year": {
+          "id": "price_1UkB9WKpQgXbrb0cNI1UK8CL",
+          "amountCents": 64999,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        },
+        "month": {
+          "id": "price_1UkB9IKpQgXbrb0ceV3oaV4V",
+          "amountCents": 5999,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        }
+      }
+    },
+    "accounting_pro": {
+      "productId": "prod_Vliayhy0WQ8xVs",
+      "prices": {
+        "month": {
+          "id": "price_1UkB9EKpQgXbrb0c0LzngVWA",
+          "amountCents": 3990,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        }
+      }
+    },
+    "all_in_one": {
+      "productId": "prod_VliajnbnOJE6ER",
+      "prices": {
+        "month": {
+          "id": "price_1UkB9BKpQgXbrb0clziGWUfV",
+          "amountCents": 7990,
+          "currency": "eur",
+          "taxBehavior": "exclusive"
+        }
+      }
+    }
+  }
+}
