@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {assertCheckoutEligible,validateTestPrice,buildTestCheckout} from "./stripe-staging-policy.mjs";
+const eligibility={verified:true,role:"owner",mode:"test"},price={id:"price_QAPro",livemode:false,active:true,currency:"eur",unit_amount:4599,recurring:{interval:"month",interval_count:1},tax_behavior:"exclusive"};
+assert.equal(validateTestPrice(price,"pro","month"),"price_QAPro");
+for(const p of [{livemode:true},{unit_amount:1},{currency:"usd"},{tax_behavior:"inclusive"},{active:false},{recurring:{interval:"year",interval_count:1}}])assert.throws(()=>validateTestPrice({...price,...p},"pro","month"));
+for(const p of [{mode:"live"},{verified:false},{role:"member"},{existingStatus:"active"}])assert.throws(()=>assertCheckoutEligible({...eligibility,...p}));
+const args={eligibility,price,plan:"pro",interval:"month",customerId:"cus_QAAlpha",returnOrigin:"https://qa.example.invalid",allowedOrigins:["https://qa.example.invalid"],tag:"abcdefgh"};
+const session=buildTestCheckout(args);
+assert.equal(session.mode,"subscription");assert.equal(session.line_items.length,1);assert.equal(session.subscription_data,undefined);assert.equal(session.payment_method_types,undefined);assert.equal(session.automatic_tax,undefined);
+assert.throws(()=>buildTestCheckout({...args,returnOrigin:"https://evil.example.invalid"}));assert.throws(()=>buildTestCheckout({...args,customerId:"unknown"}));
+console.log("Stripe staging policy: 18 checks passed");
