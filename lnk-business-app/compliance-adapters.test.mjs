@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {validateDraft,simulateSubmission,simulateBankMatch,submitLive} from './compliance-adapters.mjs';
+const d={country:'HR',reference:'DEMO-1',sellerTaxId:'12345678901',buyerTaxId:'12345678902',items:[{description:'Demo',netCents:10000,taxCents:2500}]};
+assert.equal(validateDraft(d).length,0);assert.equal(simulateSubmission(d).issued,false);assert.equal(simulateSubmission({...d,buyerTaxId:'x'}).status,'validation_failed');assert.equal(simulateSubmission(null).status,'validation_failed');assert.equal(simulateBankMatch({totalCents:12500,reference:'DEMO-1'},[{id:'test',currency:'EUR',amountCents:12500,reference:'DEMO-1'}]).length,1);assert.throws(submitLive);console.log('sandbox checks passed');
