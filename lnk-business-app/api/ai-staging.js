@@ -16,7 +16,7 @@ module.exports=async function(req,res){
  if(!quota.ok)return fail(403,'Dostop ni dovoljen.');
  if(await quota.json()!==true)return fail(429,'Dnevna omejitev je dosežena.');
  const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-4.1-mini',max_tokens:400,messages:[{role:'system',content:'Si LNK BUSINESS poslovni pomočnik. Odgovarjaj v jeziku uporabnika. Pripravi kratke uporabne osnutke. Ne trdi, da si izvedel dejanja ali da poznaš podatke podjetja. Ne izdajaj računov, ne obljubljaj pravne ali davčne skladnosti.'},{role:'user',content:b.prompt.trim()}]}),signal:AbortSignal.timeout(20000)});
- if(!response.ok)return fail(502,'AI ponudnik ni na voljo.');
+ if(!response.ok){console.warn('AI Gateway upstream HTTP '+response.status);return fail(502,'AI ponudnik ni na voljo (HTTP '+response.status+').');}
  const data=await response.json(),answer=data.choices?.[0]?.message?.content;
  if(typeof answer!=='string'||!answer.trim())return fail(502,'AI ni vrnil odgovora.');
  return res.status(200).json({answer});
