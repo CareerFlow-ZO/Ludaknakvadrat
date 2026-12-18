@@ -1,0 +1,23 @@
+// Staging only. No database context is sent to the model.
+module.exports=async function(req,res){
+ res.setHeader('Cache-Control','no-store');
+ const fail=(status,error)=>res.status(status).json({error});
+ if(req.method!=='POST')return fail(405,'Method not allowed');
+ if(process.env.VERCEL_ENV!=='preview'||process.env.LNK_AI_STAGING_ENABLED!=='true')return fail(503,'AI test ni aktiviran.');
+ const token=process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN;
+ if(!token)return fail(503,'AI povezava ni nastavljena.');
+ const auth=req.headers.authorization;
+ if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9._-]+$/.test(auth))return fail(401,'Prijava je obvezna.');
+ const b=req.body;
+ if(!b||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>1800||typeof b.tenant!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.tenant))return fail(400,'Neveljavna zahteva.');
+ try{
+ const quota=await fetch('https://hcunktpmkwrdmtksbqfo.supabase.co/rest/v1/rpc/lnk_ws_ai_reserve',{method:'POST',headers:{apikey:'sb_publishable_JERB9KNi26aKNEluTovFdg_4bgrIxoz',Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({p_tenant:b.tenant}),signal:AbortSignal.timeout(8000)});
+ if(!quota.ok)return fail(403,'Dostop ni dovoljen.');
+ if(await quota.json()!==true)return fail(429,'Dnevna omejitev je dosežena.');
+ const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-4.1-mini',max_tokens:400,messages:[{role:'system',content:'Si LNK BUSINESS poslovni pomočnik. Odgovarjaj v jeziku uporabnika. Pripravi kratke uporabne osnutke. Ne trdi, da si izvedel dejanja ali da poznaš podatke podjetja. Ne izdajaj računov, ne obljubljaj pravne ali davčne skladnosti.'},{role:'user',content:b.prompt.trim()}]}),signal:AbortSignal.timeout(20000)});
+ if(!response.ok)return fail(502,'AI ponudnik ni na voljo.');
+ const data=await response.json(),answer=data.choices?.[0]?.message?.content;
+ if(typeof answer!=='string'||!answer.trim())return fail(502,'AI ni vrnil odgovora.');
+ return res.status(200).json({answer});
+ }catch{return fail(502,'Povezava ni uspela.');}
+};
