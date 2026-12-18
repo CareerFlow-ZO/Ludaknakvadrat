@@ -13,8 +13,8 @@ const PRICE=Object.freeze({
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const id=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'[A-Za-z0-9]+$').test(v);
 function config(){
- const key=process.env.LNK_STRIPE_TEST_KEY, service=process.env.LNK_STAGING_SERVICE_ROLE_KEY, webhook=process.env.LNK_STRIPE_WEBHOOK_SECRET;
- if(process.env.VERCEL_ENV!=='preview'||process.env.LNK_STRIPE_STAGING_ENABLED!=='true'||!/^rk_test_[A-Za-z0-9]+$/.test(key||'')||!service||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
+ const key=process.env.LNK_STRIPE_TEST_KEY, service=process.env.LNK_STAGING_BILLING_BRIDGE_KEY, webhook=process.env.LNK_STRIPE_WEBHOOK_SECRET;
+ if(process.env.VERCEL_ENV!=='preview'||process.env.LNK_STRIPE_STAGING_ENABLED!=='true'||!/^rk_test_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
  return {key,service,webhook};
 }
 class StripeClient{
@@ -34,7 +34,7 @@ async function user(auth){
  if(!r.ok)return null;const u=await r.json();return uuid(u.id)&&u.email_confirmed_at?u:null;
 }
 async function rpc(service,name,data){
- const r=await fetch(SB+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:service,Authorization:'Bearer '+service,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(8000)});
+ const r=await fetch(SB+'/functions/v1/lnk-billing-bridge-staging',{method:'POST',headers:{'x-lnk-bridge-key':service,'Content-Type':'application/json'},body:JSON.stringify({rpc:name,params:data}),signal:AbortSignal.timeout(8000)});
  if(!r.ok){const e=Error('Database operation rejected');e.status=r.status;throw e;}return r.json();
 }
 function verifyWebhook(raw,header,secret,now=Math.floor(Date.now()/1000)){
