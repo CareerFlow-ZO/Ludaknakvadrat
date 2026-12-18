@@ -1,0 +1,50 @@
+{
+  "account": "acct_1UFGZnKpQgXbrb0c",
+  "mode": "live",
+  "currency": "eur",
+  "verified_catalog_date": "2026-12-18",
+  "status": "not_activated",
+  "plans": {
+    "start": {
+      "product": "prod_VPgIJaBeLoruUz",
+      "month": {
+        "id": "price_1UPg4YKpQgXbrb0ct7YmGsVQ",
+        "unit_amount": 2499
+      },
+      "year": {
+        "id": "price_1UPg4kKpQgXbrb0cCDhfhYCS",
+        "unit_amount": 26999
+      }
+    },
+    "pro": {
+      "product": "prod_VPgIAGcgAphavM",
+      "month": {
+        "id": "price_1UPg4mKpQgXbrb0cfhSqb7yg",
+        "unit_amount": 4599
+      },
+      "year": {
+        "id": "price_1UPg4oKpQgXbrb0cXBKG2rdD",
+        "unit_amount": 49999
+      }
+    },
+    "gastro": {
+      "product": "prod_VPgI3YVsPeUdoQ",
+      "month": {
+        "id": "price_1UPg4qKpQgXbrb0cwDZQJCLt",
+        "unit_amount": 5999
+      },
+      "year": {
+        "id": "price_1UPg4uKpQgXbrb0coOtTblyE",
+        "unit_amount": 64999
+      }
+    }
+  },
+  "release_guards": [
+    "Verify each price active/live/EUR/recurring amount and exclusive tax behavior via live API before activation",
+    "No older October 10 prices or setup charges without approval",
+    "Do not use staging database or test keys",
+    "Verify standard Slovenia VAT registration and registration effective date; visible Stripe tax entry is IOSS only",
+    "Map existing tenant securely; signed webhook required before accepting real subscriptions",
+    "Accounting Pro and All-in-One not yet verified in live catalog"
+  ]
+}
