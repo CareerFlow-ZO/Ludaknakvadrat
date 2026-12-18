@@ -22,7 +22,7 @@
 <header class="top"><div class="brand">LNK <span>BUSINESS</span><small>POWERED BY LNK DIGITAL</small></div><div class="row"><span class="pill">BETA · BREZPLAČNO TESTIRANJE · Slovenija</span><button id="logout" class="button ghost small hidden">Odjava</button></div></header>
 <div id="landing" class="hero">
  <div><span class="pill">Eno orodje. Vsak dan.</span><h1>Manj administracije.<br><em>Več časa za posel.</em></h1><p>Stranke, profesionalne ponudbe, koledar in javni digitalni jedilnik v eni spletni aplikaciji za mala podjetja.</p><p><b>Brezplačna demonstracijska različica.</b> Prave naročnine in plačila še niso omogočeni. Za test uporabite samo izmišljene podatke; ne vnašajte osebnih podatkov resničnih strank.</p><div class="row"><a class="button" href="/brezplacna-ponudba.html">Brezplačna ponudba PDF →</a><a class="button ghost" href="/gastro-demo.html">Oglej si Gastro demo</a><a class="button ghost" href="/paketi.html">Pilotni paketi</a><a class="button ghost" href="/pomoc.html">Kako začeti?</a><a class="button ghost" href="/status.html">Status pilota</a><a class="button ghost" href="/placanje.html">Stripe test naročnine</a><a class="button ghost" href="/racuni.html">Računi (osnutki)</a><a class="button ghost" href="/compliance.html">Compliance 2027 (pilot)</a><a class="button ghost" href="/racunovodstvo.html">Računovodski servisi</a><a class="button ghost" href="#prijava">Ustvari račun</a><a class="button ghost" href="mailto:contact@ludaknakvadrat.com?subject=LNK%20BUSINESS%20pilot">Dogovori pilot</a></div><div class="grid2" style="margin-top:28px"><div class="card"><b>✓ Enostaven začetek</b><p class="muted">Registracija z e-pošto in geslom.</p></div><div class="card"><b>✓ Podatki v oblaku</b><p class="muted">Dostop na telefonu in računalniku.</p></div></div></div>
- <div class="auth" id="prijava"><h2 id="auth-heading">Prijava v LNK BUSINESS</h2><form id="auth-form"><div class="field"><label for="auth-email">E-pošta</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="auth-pass">Geslo</label><input id="auth-pass" name="password" type="password" minlength="8" autocomplete="current-password" required></div><button class="button" type="submit" id="auth-submit" style="width:100%">Prijava</button></form><p id="auth-message" class="help" role="status"></p><button id="auth-switch" class="button ghost small" style="width:100%">Nimam računa – registracija</button><p class="help">Ob registraciji boste morda morali potrditi e-pošto. Za testiranje ne vnašajte osebnih podatkov resničnih strank. <a href="/status.html">Preberite status pilota in omejitve beta različice.</a></p></div>
+ <div class="auth" id="prijava"><h2 id="auth-heading">Prijava v LNK BUSINESS</h2><form id="auth-form"><div class="field"><label for="auth-email">E-pošta</label><input id="auth-email" name="email" type="email" autocomplete="email" required></div><div class="field"><label for="auth-pass">Geslo</label><input id="auth-pass" name="password" type="password" minlength="8" autocomplete="current-password" required></div><button class="button" type="submit" id="auth-submit" style="width:100%">Prijava</button></form><p id="auth-message" class="help" role="status"></p><button id="auth-switch" class="button ghost small" style="width:100%">Nimam računa – registracija</button><button id="auth-forgot" type="button" class="button ghost small" style="width:100%;margin-top:8px">Pozabljeno geslo</button><form id="recovery-form" class="hidden"><div class="field"><label for="new-password">Novo geslo (najmanj 8 znakov)</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required></div><div class="field"><label for="confirm-password">Ponovite novo geslo</label><input id="confirm-password" type="password" minlength="8" autocomplete="new-password" required></div><button id="recovery-submit" class="button" type="submit">Shrani novo geslo</button><button id="recovery-cancel" class="button ghost" type="button">Prekliči</button></form><p class="help">Ob registraciji boste morda morali potrditi e-pošto. Za testiranje ne vnašajte osebnih podatkov resničnih strank. <a href="/status.html">Preberite status pilota in omejitve beta različice.</a></p></div>
 </div>
 <main id="app" class="hidden">
  <div class="space"><div><h1 style="margin:5px 0">Dober dan, <span id="business-title"></span> 👋</h1><span class="muted">Vaša poslovna nadzorna plošča</span></div><div class="pill" id="user-email"></div></div>
@@ -49,6 +49,41 @@ const card=s=>'<div class="card">'+s+'</div>';
 let toastTimer;function toast(m,error=false){const e=$('#toast');e.textContent=m;e.className='toast'+(error?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.add('hidden'),5500)}
 function toggleAuth(){state.authMode=state.authMode==='login'?'signup':'login';$('#auth-heading').textContent=state.authMode==='login'?'Prijava v LNK BUSINESS':'Ustvarite poslovni račun';$('#auth-submit').textContent=state.authMode==='login'?'Prijava':'Registracija';$('#auth-switch').textContent=state.authMode==='login'?'Nimam računa – registracija':'Že imam račun – prijava';$('#auth-message').textContent=''}
 $('#auth-switch').onclick=toggleAuth;
+const recoveryLink=()=>new URLSearchParams(location.search).get('reset')==='1'||new URLSearchParams(location.hash.slice(1)).get('type')==='recovery';
+let recoveryPending=recoveryLink(), recoveryAuthorized=false;
+function showRecovery(authorized=false){
+ recoveryPending=true;recoveryAuthorized=authorized;
+ $('#landing').classList.remove('hidden');$('#app').classList.add('hidden');$('#logout').classList.add('hidden');
+ $('#auth-form').classList.add('hidden');$('#auth-switch').classList.add('hidden');$('#auth-forgot').classList.add('hidden');
+ $('#auth-heading').textContent='Obnovitev gesla';$('#recovery-form').classList.remove('hidden');
+ $('#recovery-submit').disabled=!authorized;$('#auth-message').textContent=authorized?'Vnesite novo geslo.':'Povezava ni potrjena. Odprite veljavno povezavo iz e-pošte ali zahtevajte novo.';
+}
+function restoreLogin(){
+ recoveryPending=false;recoveryAuthorized=false;state.authMode='login';
+ $('#auth-heading').textContent='Prijava v LNK BUSINESS';$('#auth-submit').textContent='Prijava';$('#auth-switch').textContent='Nimam računa – registracija';
+ $('#auth-form').classList.remove('hidden');$('#auth-switch').classList.remove('hidden');$('#auth-forgot').classList.remove('hidden');$('#recovery-form').classList.add('hidden');$('#recovery-form').reset();
+}
+$('#auth-forgot').onclick=async()=>{
+ const input=$('#auth-email');if(!input.reportValidity())return;
+ $('#auth-forgot').disabled=true;
+ try{
+  const {error}=await supa.auth.resetPasswordForEmail(input.value.trim(),{redirectTo:location.origin+'/?reset=1'});
+  if(error)throw error;
+  $('#auth-message').textContent='Če račun obstaja, boste prejeli povezavo za obnovitev gesla.';
+ }catch{ $('#auth-message').textContent='Zahteve trenutno ni mogoče poslati. Poskusite pozneje.'; }
+ finally{$('#auth-forgot').disabled=false}
+};
+$('#recovery-cancel').onclick=async()=>{try{await supa.auth.signOut({scope:'local'})}finally{history.replaceState(null,'',location.pathname);restoreLogin();$('#auth-message').textContent='Obnovitev preklicana.'}};
+$('#recovery-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(!recoveryAuthorized)return;
+ const password=$('#new-password').value;
+ if(password.length<8||password!==$('#confirm-password').value){$('#auth-message').textContent='Gesli se morata ujemati in imeti najmanj 8 znakov.';return}
+ $('#recovery-submit').disabled=true;
+ try{const{error}=await supa.auth.updateUser({password});if(error)throw error;await supa.auth.signOut({scope:'local'});history.replaceState(null,'',location.pathname);restoreLogin();$('#auth-message').textContent='Geslo je spremenjeno. Prijavite se z novim geslom.'}
+ catch{$('#auth-message').textContent='Gesla ni bilo mogoče spremeniti. Zahtevajte novo povezavo.'}
+ finally{$('#recovery-submit').disabled=!recoveryAuthorized}
+});
+if(recoveryPending)showRecovery(false);
 $('#auth-form').addEventListener('submit',async e=>{e.preventDefault();const email=$('#auth-email').value.trim(),password=$('#auth-pass').value;$('#auth-submit').disabled=true;try{const res=state.authMode==='signup'?await supa.auth.signUp({email,password,options:{emailRedirectTo:location.origin+'/'} }):await supa.auth.signInWithPassword({email,password});if(res.error)throw res.error;if(state.authMode==='signup'&&!res.data.session){$('#auth-message').textContent='Registracija sprejeta. Preverite e-pošto in potrdite račun.';toast('Potrdite e-poštni naslov.')}else if(res.data.session){await enter(res.data.session.user)}}catch(err){toast(err.message||'Prijava ni uspela',true);$('#auth-message').textContent=err.message||''}finally{$('#auth-submit').disabled=false}});
 $('#logout').onclick=async()=>{await supa.auth.signOut();state.user=null;$('#app').classList.add('hidden');$('#landing').classList.remove('hidden');$('#logout').classList.add('hidden')};
 async function query(table){const {data,error}=await supa.from(table).select('*').eq('owner_id',state.user.id);if(error)throw error;return data||[]}
@@ -255,6 +290,10 @@ function bindForms(){quoteSetup();const attach=(id,fn)=>{const el=$('#'+id);if(e
  const ddv=$('#quote-form [name="tax_rate"]');if(ddv)ddv.value='0';
  const dur=$('#appointment-form [name="duration_minutes"]');if(dur)dur.value='60';
 }
-const {data:{session}}=await supa.auth.getSession();if(session?.user)await enter(session.user);
-supa.auth.onAuthStateChange(async(event,session)=>{if(event==='SIGNED_OUT'){state.user=null;$('#landing').classList.remove('hidden');$('#app').classList.add('hidden');$('#logout').classList.add('hidden')}else if(event==='SIGNED_IN'&&session?.user&&session.user.id!==state.user?.id){setTimeout(()=>enter(session.user),0)}});
+supa.auth.onAuthStateChange((event,session)=>{
+ if(event==='PASSWORD_RECOVERY'){showRecovery(!!session?.user);return}
+ if(event==='SIGNED_OUT'){state.user=null;$('#landing').classList.remove('hidden');$('#app').classList.add('hidden');$('#logout').classList.add('hidden');return}
+ if(event==='SIGNED_IN'&&!recoveryPending&&session?.user&&session.user.id!==state.user?.id)setTimeout(()=>{if(!recoveryPending)enter(session.user)},0)
+});
+const {data:{session}}=await supa.auth.getSession();if(session?.user&&!recoveryPending)await enter(session.user);
 </script><script type="module" src="/analytics.js"></script></body></html>
