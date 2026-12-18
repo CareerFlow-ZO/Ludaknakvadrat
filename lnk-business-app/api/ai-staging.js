@@ -4,7 +4,9 @@ module.exports=async function(req,res){
  const fail=(status,error)=>res.status(status).json({error});
  if(req.method!=='POST')return fail(405,'Method not allowed');
  if(process.env.VERCEL_ENV!=='preview'||process.env.LNK_AI_STAGING_ENABLED!=='true')return fail(503,'AI test ni aktiviran.');
- const token=process.env.AI_GATEWAY_API_KEY||process.env.VERCEL_OIDC_TOKEN;
+ // Vercel Functions receive the short-lived OIDC credential in the request header.
+ const oidc=req.headers['x-vercel-oidc-token'];
+ const token=process.env.AI_GATEWAY_API_KEY||(typeof oidc==='string'&&oidc)||process.env.VERCEL_OIDC_TOKEN;
  if(!token)return fail(503,'AI povezava ni nastavljena.');
  const auth=req.headers.authorization;
  if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9._-]+$/.test(auth))return fail(401,'Prijava je obvezna.');
