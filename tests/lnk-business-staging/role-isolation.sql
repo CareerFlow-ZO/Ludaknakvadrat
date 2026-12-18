@@ -12,6 +12,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,aud,role) select u, u::text||'@qa.example.test',now(),'authenticated','authenticated' from unnest(array[o,e,c,v,a,x]) u;
  insert into lnk_core.tenants(id,legal_name,country_code) values(t,'QA transaction A','SI'),(t2,'QA transaction B','SI');
  insert into lnk_core.memberships(tenant_id,user_id,role) values(t,o,'owner'),(t2,x,'owner');
+ insert into lnk_core.trials(tenant_id,activated_by,started_at,expires_at) values(t,o,now()-interval '1 day',now()+interval '13 days'),(t2,x,now()-interval '1 day',now()+interval '13 days');
  insert into lnk_core.workspace_projects(id,tenant_id,title,created_by) values(p,t,'Shared project',o),(p2,t,'Private project',o),(p3,t2,'Other company project',x);
  insert into lnk_core.workspace_records(id,tenant_id,kind,title,state,amount_cents,created_by) values(invoice_id,t,'invoice_draft','Fake invoice','draft',100,o),(msg_id,t,'message','Fake team chat','sent',0,o);
  execute 'set local role authenticated';
