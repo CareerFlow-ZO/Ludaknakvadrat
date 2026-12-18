@@ -16,7 +16,22 @@ module.exports=async function(req,res){
  if(!quota.ok)return fail(403,'Dostop ni dovoljen.');
  if(await quota.json()!==true)return fail(429,'Dnevna omejitev je dosežena.');
  const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-4.1-mini',max_tokens:400,messages:[{role:'system',content:'Si LNK BUSINESS poslovni pomočnik. Odgovarjaj v jeziku uporabnika. Pripravi kratke uporabne osnutke. Ne trdi, da si izvedel dejanja ali da poznaš podatke podjetja. Ne izdajaj računov, ne obljubljaj pravne ali davčne skladnosti.'},{role:'user',content:b.prompt.trim()}]}),signal:AbortSignal.timeout(20000)});
- if(!response.ok){console.warn('AI Gateway upstream HTTP '+response.status);return fail(502,'AI ponudnik ni na voljo (HTTP '+response.status+').');}
+ if(!response.ok){
+  const payload=await response.json().catch(()=>null);
+  const known=['customer_verification_required','insufficient_funds','quota_for_entity_exceeded','invalid_api_key','model_not_found','rate_limit_exceeded','forbidden','permission_denied'];
+  const candidates=[payload?.error?.type,payload?.error?.code,payload?.type,payload?.code];
+  const code=candidates.find(v=>known.includes(v))||'unknown';
+  console.warn('AI Gateway upstream HTTP '+response.status+' ('+code+')');
+  const message={
+   customer_verification_required:'Vercel zahteva potrditev plačilnega sredstva za AI Gateway. Obrnite se na skrbnika.',
+   insufficient_funds:'AI Gateway nima razpoložljivih kreditov. Uporabite lokalno predlogo.',
+   quota_for_entity_exceeded:'Proračun AI Gateway je dosežen. Uporabite lokalno predlogo.',
+   invalid_api_key:'AI povezava ni veljavna. Obrnite se na skrbnika.',
+   model_not_found:'AI model trenutno ni dostopen.',
+   rate_limit_exceeded:'AI ponudnik je začasno omejil zahtevke.'
+  }[code]||('AI ponudnik ni na voljo (HTTP '+response.status+').');
+  return res.status(502).json({error:message,code});
+ }
  const data=await response.json(),answer=data.choices?.[0]?.message?.content;
  if(typeof answer!=='string'||!answer.trim())return fail(502,'AI ni vrnil odgovora.');
  return res.status(200).json({answer});
