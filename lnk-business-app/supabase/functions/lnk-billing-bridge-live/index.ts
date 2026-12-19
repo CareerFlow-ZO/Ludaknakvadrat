@@ -1,6 +1,7 @@
+// Deployment: supply LNK_LIVE_BRIDGE_HASH securely or inject its SHA-256 digest during deployment; never embed the raw bridge key.
 // Dedicated live-only billing bridge. Key verifier is SHA-256 of a random 256-bit server secret.
 const EXPECTED_HASH = Deno.env.get('LNK_LIVE_BRIDGE_HASH')||'';
-const PROJECT = 'https://mwgnwbmssiyugwlsnotz.supabase.co';
+const PROJECT = 'https://flmjhgpofacfdetfvopr.supabase.co';
 const operations = new Set(['lnk_live_checkout_reserve_live','lnk_live_checkout_bind_customer_live','lnk_live_checkout_bind_session_live','lnk_live_apply_subscription_event_live']);
 const reply=(status:number,body:unknown)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 Deno.serve(async(req:Request)=>{
