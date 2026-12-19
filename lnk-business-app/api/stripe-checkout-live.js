@@ -16,13 +16,13 @@ module.exports=async function(req,res){
  }
  const p=await stripe.call('prices/'+chosen[0]);if(!H.validPrice(p,b.plan,b.interval))return fail(503,'Produkcijska cena ni veljavna.');
  if(!c){
- const customer=await stripe.call('customers',{description:'LNK BUSINESS tenant '+b.tenant},'lnk-live-customer-'+a.attempt_id);
+ const customer=await stripe.call('customers',{description:'LNK BUSINESS tenant '+b.tenant,email:u.email,'metadata[app]':'lnk_business','metadata[tenant_id]':b.tenant},'lnk-live-customer-'+a.attempt_id);
  if(!H.id(customer.id,'cus_'))throw Error('Invalid live customer');
  c=await H.rpc(cfg.service,'lnk_live_checkout_bind_customer_live',{p_tenant:b.tenant,p_attempt:a.attempt_id,p_customer:customer.id});
  }
  if(!H.id(c,'cus_'))throw Error('Invalid mapping');
  const session=await stripe.call('checkout/sessions',{
- mode:'subscription',customer:c,'line_items[0][price]':chosen[0],'line_items[0][quantity]':'1',
+ mode:'subscription',customer:c,'metadata[app]':'lnk_business','metadata[tenant_id]':b.tenant,'subscription_data[metadata][app]':'lnk_business','subscription_data[metadata][tenant_id]':b.tenant,'line_items[0][price]':chosen[0],'line_items[0][quantity]':'1',
  'automatic_tax[enabled]':'true','tax_id_collection[enabled]':'true',billing_address_collection:'required',
  'customer_update[address]':'auto','customer_update[name]':'auto',success_url:H.ORIGIN+'/onboarding-live.html?checkout=success',
  cancel_url:H.ORIGIN+'/onboarding-live.html?checkout=cancel'
