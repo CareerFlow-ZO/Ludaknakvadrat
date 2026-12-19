@@ -43,17 +43,19 @@ function verifyWebhook(raw,header,secret,now=Math.floor(Date.now()/1000)){
  const expected=crypto.createHmac('sha256',secret).update(timestamps[0]+'.').update(raw).digest();
  return values.filter(p=>p[0]==='v1'&&/^[0-9a-f]{64}$/.test(p[1])).some(p=>crypto.timingSafeEqual(expected,Buffer.from(p[1],'hex')));
 }
-// The existing no-card trial is the single source of truth; do not start a second trial in Stripe.
+// The existing trial record is eligibility only. Stripe starts the actual 14-day card-backed trial.
 async function checkoutTrial(auth,tenant){
  const r=await fetch(SB+'/rest/v1/rpc/lnk_live_list_my_workspaces_live',{method:'POST',headers:{apikey:PUB,Authorization:auth,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(8000)});
  if(!r.ok)throw Error('Trial verification unavailable');
  const rows=await r.json();return Array.isArray(rows)?rows.find(w=>w.tenant_id===tenant&&w.member_role==='owner'&&w.country_code==='SI'):null;
 }
 function launchEnabled(){return process.env.LNK_STRIPE_LIVE_LAUNCH_COUPON==='LNK50'}
-function launchEligible(w,interval){return launchEnabled()&&interval==='month'&&w?.trial_status==='expired'}
+function trialEligible(w){return ['trial','expired'].includes(w?.trial_status)}
+function launchEligible(w,interval){return launchEnabled()&&interval==='month'&&trialEligible(w)}
+function trialCheckoutParams(w){return trialEligible(w)?{'subscription_data[trial_period_days]':'14',payment_method_collection:'always','subscription_data[trial_settings][end_behavior][missing_payment_method]':'cancel'}:{payment_method_collection:'always'}}
 function validLaunchCoupon(c,product){return c?.id==='LNK50'&&c.livemode===true&&c.valid===true&&c.duration==='once'&&c.percent_off===50&&c.metadata?.app==='lnk_business'&&c.metadata?.interval==='month'&&Array.isArray(c.applies_to?.products)&&c.applies_to.products.length===3&&c.applies_to.products.includes(product)}
 function choice(plan,interval){return Object.hasOwn(PRICE,plan)&&Object.hasOwn(PRICE[plan],interval)?PRICE[plan][interval]:null}
 function validPrice(p,plan,interval){const x=choice(plan,interval);return !!x&&p.id===x[0]&&p.livemode===true&&p.active===true&&p.currency==='eur'&&p.unit_amount===x[1]&&p.tax_behavior==='inclusive'&&p.recurring?.interval===interval&&p.recurring?.interval_count===1}
 function planForPrice(p){for(const [plan,intervals] of Object.entries(PRICE))for(const [interval,x] of Object.entries(intervals))if(p===x[0])return {plan,interval};return null;}
 function sessionURL(s,c){if(s.livemode!==true||s.customer!==c||s.mode!=='subscription'||s.status!=='open'||!id(s.id,'cs_live_'))return null;try{const u=new URL(s.url);return u.protocol==='https:'&&u.hostname==='checkout.stripe.com'&&!u.username&&!u.password&&!u.port?u.href:null}catch{return null}}
-module.exports={ORIGIN,PRICE,uuid,id,config,StripeClient,user,rpc,verifyWebhook,choice,validPrice,planForPrice,sessionURL,checkoutTrial,launchEnabled,launchEligible,validLaunchCoupon};
+module.exports={ORIGIN,PRICE,uuid,id,config,StripeClient,user,rpc,verifyWebhook,choice,validPrice,planForPrice,sessionURL,checkoutTrial,trialEligible,trialCheckoutParams,launchEnabled,launchEligible,validLaunchCoupon};
