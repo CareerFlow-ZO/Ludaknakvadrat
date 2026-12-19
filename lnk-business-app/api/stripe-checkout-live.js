@@ -8,6 +8,11 @@ module.exports=async function(req,res){
  const chosen=H.choice(b.plan,b.interval);if(!chosen)return fail(400,'Neveljaven paket.');
  try{
  const u=await H.user(req.headers.authorization);if(!u)return fail(401,'Prijava je obvezna.');
+ const trial=await H.checkoutTrial(req.headers.authorization,b.tenant);
+ if(!trial)return fail(403,'Dostop ni dovoljen.');
+ if(trial.trial_status==='trial')return fail(409,'Brezplačni preizkus je še aktiven. Plačilo je na voljo po izteku.');
+ if(!['expired','not_eligible'].includes(trial.trial_status))return fail(503,'Preizkusa ni mogoče preveriti.');
+ const applyLaunch=H.launchEligible(trial,b.interval);
  const [a]=await H.rpc(cfg.service,'lnk_live_checkout_reserve_live',{p_tenant:b.tenant,p_actor:u.id,p_plan:b.plan,p_interval:b.interval});if(!a||!H.uuid(a.attempt_id))return fail(403,'Dostop ni dovoljen.');
  const stripe=new H.StripeClient(cfg.key);let c=a.customer_id;
  if(a.session_id){
@@ -15,6 +20,12 @@ module.exports=async function(req,res){
  return url?res.status(200).json({url}):fail(409,'Produkcijska seja je zaključena ali potekla. Potrebna je uskladitev.');
  }
  const p=await stripe.call('prices/'+chosen[0]);if(!H.validPrice(p,b.plan,b.interval))return fail(503,'Produkcijska cena ni veljavna.');
+ const discount={};
+ if(applyLaunch){
+ const coupon=await stripe.call('coupons/LNK50?expand%5B%5D=applies_to');
+ if(!H.validLaunchCoupon(coupon,p.product))return fail(503,'Promocije trenutno ni mogoče potrditi. Plačilo ni bilo izvedeno.');
+ discount['discounts[0][coupon]']='LNK50';
+ }
  if(!c){
  const customer=await stripe.call('customers',{description:'LNK BUSINESS tenant '+b.tenant,email:u.email,'metadata[app]':'lnk_business','metadata[tenant_id]':b.tenant},'lnk-live-customer-'+a.attempt_id);
  if(!H.id(customer.id,'cus_'))throw Error('Invalid live customer');
@@ -22,7 +33,7 @@ module.exports=async function(req,res){
  }
  if(!H.id(c,'cus_'))throw Error('Invalid mapping');
  const session=await stripe.call('checkout/sessions',{
- mode:'subscription',customer:c,'metadata[app]':'lnk_business','metadata[tenant_id]':b.tenant,'subscription_data[metadata][app]':'lnk_business','subscription_data[metadata][tenant_id]':b.tenant,'line_items[0][price]':chosen[0],'line_items[0][quantity]':'1',
+ ...discount,integration_identifier:'lnk_business_checkout_qtxrmkva',mode:'subscription',customer:c,'metadata[app]':'lnk_business','metadata[tenant_id]':b.tenant,'subscription_data[metadata][app]':'lnk_business','subscription_data[metadata][tenant_id]':b.tenant,'line_items[0][price]':chosen[0],'line_items[0][quantity]':'1',
  'automatic_tax[enabled]':'true','tax_id_collection[enabled]':'true',billing_address_collection:'required',
  'customer_update[address]':'auto','customer_update[name]':'auto',success_url:H.ORIGIN+'/onboarding-live.html?checkout=success',
  cancel_url:H.ORIGIN+'/onboarding-live.html?checkout=cancel'
