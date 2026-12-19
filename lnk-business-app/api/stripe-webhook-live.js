@@ -2,7 +2,7 @@ const H=require('../stripe-live-server.cjs');
 const subtypes=new Set(['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted','customer.subscription.paused','customer.subscription.resumed','invoice.paid','invoice.payment_failed','checkout.session.completed','checkout.session.async_payment_succeeded']);
 module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).end();
- const cfg=H.config();if(!cfg)return res.status(503).end();
+ const cfg=H.config(true);if(!cfg)return res.status(503).end();
  try{
  let chunks=[],size=0;for await(const chunk of req){const b=Buffer.from(chunk);size+=b.length;if(size>1024*1024)return res.status(413).end();chunks.push(b)}
  const raw=Buffer.concat(chunks);if(!H.verifyWebhook(raw,req.headers['stripe-signature'],cfg.webhook))return res.status(400).end();
