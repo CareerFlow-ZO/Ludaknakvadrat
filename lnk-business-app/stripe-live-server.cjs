@@ -1,5 +1,6 @@
 // Server-only helpers for the existing LNK BUSINESS production database.
 const crypto=require('node:crypto');
+const reminder=require('./trial-reminder.cjs');
 const ORIGIN='https://app.lnkbusiness.eu';
 const SB='https://flmjhgpofacfdetfvopr.supabase.co';
 const PUB='sb_publishable_4Ma4XQlWSHYQfrb8N2i3Lg_Alvq8vcU';
@@ -12,7 +13,7 @@ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const id=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'[A-Za-z0-9]+$').test(v);
 function config(webhookOnly=false){
  const key=process.env.LNK_STRIPE_LIVE_KEY, service=process.env.LNK_LIVE_BILLING_BRIDGE_KEY, webhook=process.env.LNK_STRIPE_LIVE_WEBHOOK_SECRET;
- if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_WEBHOOK_ENABLED!=='true'||(!webhookOnly&&(process.env.LNK_STRIPE_LIVE_ENABLED!=='true'||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true'||!id(process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG,'bpc_')))||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
+ if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_WEBHOOK_ENABLED!=='true'||(!webhookOnly&&(!reminder.configured()||process.env.LNK_STRIPE_LIVE_ENABLED!=='true'||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true'||!id(process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG,'bpc_')))||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
  return {key,service,webhook};
 }
 class StripeClient{
