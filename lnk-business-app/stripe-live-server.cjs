@@ -10,15 +10,15 @@ const PRICE=Object.freeze({
 });
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const id=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'[A-Za-z0-9]+$').test(v);
-function config(){
+function config(webhookOnly=false){
  const key=process.env.LNK_STRIPE_LIVE_KEY, service=process.env.LNK_LIVE_BILLING_BRIDGE_KEY, webhook=process.env.LNK_STRIPE_LIVE_WEBHOOK_SECRET;
- if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_ENABLED!=='true'||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
+ if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_WEBHOOK_ENABLED!=='true'||(!webhookOnly&&(process.env.LNK_STRIPE_LIVE_ENABLED!=='true'||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true'||!id(process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG,'bpc_')))||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
  return {key,service,webhook};
 }
 class StripeClient{
  constructor(key){this.key=key}
  async call(path,params,idem){
- const headers={Authorization:'Bearer '+this.key,'Stripe-Version':'2026-11-18.endive'};
+ const headers={Authorization:'Bearer '+this.key,'Stripe-Version':'2026-12-16.endive'};
  if(idem)headers['Idempotency-Key']=idem;
  if(params)headers['Content-Type']='application/x-www-form-urlencoded';
  const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers,body:params?new URLSearchParams(params):undefined,signal:AbortSignal.timeout(12000)});
