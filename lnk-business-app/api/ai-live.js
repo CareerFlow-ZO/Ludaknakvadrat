@@ -13,7 +13,7 @@ module.exports=async function(req,res){
  const b=req.body;
  if(!b||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>1800||typeof b.tenant!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.tenant))return fail(400,'Neveljavna zahteva.');
  try{
- const quota=await fetch('https://mwgnwbmssiyugwlsnotz.supabase.co/rest/v1/rpc/lnk_live_ws_ai_reserve',{method:'POST',headers:{apikey:'sb_publishable_HMb1ucc2gUu96nRPJVjb0Q_PqclMV3P',Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({p_tenant:b.tenant}),signal:AbortSignal.timeout(8000)});
+ const quota=await fetch('https://flmjhgpofacfdetfvopr.supabase.co/rest/v1/rpc/lnk_live_ws_ai_reserve',{method:'POST',headers:{apikey:'sb_publishable_4Ma4XQlWSHYQfrb8N2i3Lg_Alvq8vcU',Authorization:auth,'Content-Type':'application/json'},body:JSON.stringify({p_tenant:b.tenant}),signal:AbortSignal.timeout(8000)});
  if(!quota.ok)return fail(403,'Dostop ni dovoljen.');
  if(await quota.json()!==true)return fail(429,'Dnevna omejitev je dosežena.');
  const response=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-4.1-mini',max_tokens:400,messages:[{role:'system',content:'Si LNK BUSINESS poslovni pomočnik. Odgovarjaj v jeziku uporabnika. Pripravi kratke uporabne osnutke. Ne trdi, da si izvedel dejanja ali da poznaš podatke podjetja. Ne izdajaj računov, ne obljubljaj pravne ali davčne skladnosti.'},{role:'user',content:b.prompt.trim()}]}),signal:AbortSignal.timeout(20000)});
