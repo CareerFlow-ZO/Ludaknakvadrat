@@ -1,12 +1,12 @@
 // Server-only helpers for the existing LNK BUSINESS production database.
 const crypto=require('node:crypto');
 const ORIGIN='https://app.lnkbusiness.eu';
-const SB='https://mwgnwbmssiyugwlsnotz.supabase.co';
-const PUB='sb_publishable_HMb1ucc2gUu96nRPJVjb0Q_PqclMV3P';
+const SB='https://flmjhgpofacfdetfvopr.supabase.co';
+const PUB='sb_publishable_4Ma4XQlWSHYQfrb8N2i3Lg_Alvq8vcU';
 const PRICE=Object.freeze({
- start:{month:['price_1UPg4YKpQgXbrb0ct7YmGsVQ',2499],year:['price_1UPg4kKpQgXbrb0cCDhfhYCS',26999]},
- pro:{month:['price_1UPg4mKpQgXbrb0cfhSqb7yg',4599],year:['price_1UPg4oKpQgXbrb0cXBKG2rdD',49999]},
- gastro:{month:['price_1UPg4qKpQgXbrb0cwDZQJCLt',5999],year:['price_1UPg4uKpQgXbrb0coOtTblyE',64999]}
+ start:{month:['price_1UoB9BKpQgXbrb0cr2bMsP9w',2499],year:['price_1UoB9eKpQgXbrb0cA1uQDuQK',26999]},
+ pro:{month:['price_1UoB6oKpQgXbrb0cHlpMYzjZ',4599],year:['price_1UoB7XKpQgXbrb0ccazfiFN5',49999]},
+ gastro:{month:['price_1UoB3lKpQgXbrb0cNBWIeemf',5999],year:['price_1UoB5CKpQgXbrb0cEVHPGaCe',64999]}
 });
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const id=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'[A-Za-z0-9]+$').test(v);
@@ -44,7 +44,7 @@ function verifyWebhook(raw,header,secret,now=Math.floor(Date.now()/1000)){
  return values.filter(p=>p[0]==='v1'&&/^[0-9a-f]{64}$/.test(p[1])).some(p=>crypto.timingSafeEqual(expected,Buffer.from(p[1],'hex')));
 }
 function choice(plan,interval){return Object.hasOwn(PRICE,plan)&&Object.hasOwn(PRICE[plan],interval)?PRICE[plan][interval]:null}
-function validPrice(p,plan,interval){const x=choice(plan,interval);return !!x&&p.id===x[0]&&p.livemode===true&&p.active===true&&p.currency==='eur'&&p.unit_amount===x[1]&&p.tax_behavior==='exclusive'&&p.recurring?.interval===interval&&p.recurring?.interval_count===1}
+function validPrice(p,plan,interval){const x=choice(plan,interval);return !!x&&p.id===x[0]&&p.livemode===true&&p.active===true&&p.currency==='eur'&&p.unit_amount===x[1]&&p.tax_behavior==='inclusive'&&p.recurring?.interval===interval&&p.recurring?.interval_count===1}
 function planForPrice(p){for(const [plan,intervals] of Object.entries(PRICE))for(const [interval,x] of Object.entries(intervals))if(p===x[0])return {plan,interval};return null;}
 function sessionURL(s,c){if(s.livemode!==true||s.customer!==c||s.mode!=='subscription'||s.status!=='open'||!id(s.id,'cs_live_'))return null;try{const u=new URL(s.url);return u.protocol==='https:'&&u.hostname==='checkout.stripe.com'&&!u.username&&!u.password&&!u.port?u.href:null}catch{return null}}
 module.exports={ORIGIN,PRICE,uuid,id,config,StripeClient,user,rpc,verifyWebhook,choice,validPrice,planForPrice,sessionURL};
