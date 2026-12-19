@@ -1,7 +1,7 @@
 // LIVE only: the customer is selected by an owner-scoped database RPC, never a request parameter.
 const H=require('../stripe-live-server.cjs');
-const SB='https://mwgnwbmssiyugwlsnotz.supabase.co';
-const PUB='sb_publishable_HMb1ucc2gUu96nRPJVjb0Q_PqclMV3P';
+const SB='https://flmjhgpofacfdetfvopr.supabase.co';
+const PUB='sb_publishable_4Ma4XQlWSHYQfrb8N2i3Lg_Alvq8vcU';
 const PORTAL_CONFIG=process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG;
 module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');const fail=(s,error)=>res.status(s).json({error});
