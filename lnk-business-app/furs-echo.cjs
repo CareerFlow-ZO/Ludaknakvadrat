@@ -40,7 +40,7 @@ async function loadCA(){
 }
 function interpret(status, body) {
   if(status!==200) return {echo:false,state:'http_rejected',httpStatus:status};
-  try {if(JSON.parse(body)?.EchoResponse==='furs') return {echo:true,state:'verified_echo'};} catch{}
+  try {const parsed=JSON.parse(body);if(parsed?.EchoResponse==='furs'&&Object.keys(parsed).length===1) return {echo:true,state:'verified_echo'};if(parsed?.EchoRequest==='furs'&&Object.keys(parsed).length===1)return {echo:false,reachable:true,state:'echo_request_returned'};} catch{}
   return {echo:false,state:'unexpected_response',httpStatus:status};
 }
 function echo(secureContext) {
