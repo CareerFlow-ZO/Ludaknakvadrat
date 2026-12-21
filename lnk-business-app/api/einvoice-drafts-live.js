@@ -11,12 +11,19 @@ module.exports=async(req,res)=>{
  if(req.headers.origin!==H.ORIGIN)return fail(403,'Origin not allowed');
  if(process.env.VERCEL_ENV!=='production'||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true')return fail(503,'Delovni prostor ni na voljo.');
  const b=req.body,auth=req.headers.authorization;
- if(!b||!H.uuid(b.tenant)||!['list','save','export','history'].includes(b.action)||JSON.stringify(b).length>80000)return fail(400,'Neveljavna zahteva.');
+ if(!b||!H.uuid(b.tenant)||!['list','save','export','history','issuer_get','issuer_save'].includes(b.action)||JSON.stringify(b).length>80000)return fail(400,'Neveljavna zahteva.');
  try{
  if(!await H.user(auth))return fail(401,'Prijava je obvezna.');
  const ws=await rpc(auth,'lnk_live_list_my_workspaces_live',{});
  if(!ws.some(w=>w.tenant_id===b.tenant&&['owner','admin','accountant'].includes(w.member_role)))return fail(403,'Dostop ni dovoljen.');
  const p={p_tenant:b.tenant};
+ if(b.action==='issuer_get'){const rows=await rpc(auth,'lnk_live_einvoice_issuer_get',p);return res.status(200).json({profile:rows[0]?.profile??null});}
+ if(b.action==='issuer_save'){
+  if(!ws.some(w=>w.tenant_id===b.tenant&&w.member_role==='owner'))return fail(403,'Samo lastnik lahko spremeni podatke izdajatelja.');
+  let profile;try{profile=D.normalizeIssuer(b.profile)}catch(e){return fail(400,e.message)}
+  const rows=await rpc(auth,'lnk_live_einvoice_issuer_save',{...p,p_profile:profile});
+  if(!rows[0])throw Error('Profile not saved');return res.status(200).json({profile:rows[0].profile});
+ }
  if(b.action==='list'){const offset=b.offset??0;if(!Number.isInteger(offset)||offset<0||offset>100000)return fail(400,'Neveljavna stran.');return res.status(200).json({drafts:await rpc(auth,'lnk_live_einvoice_list',{...p,p_offset:offset})});}
  if(b.action==='history'){
   const before=b.before??null;if(!H.uuid(b.id)||(before!==null&&(!Number.isInteger(before)||before<1||before>2147483647)))return fail(400,'Neveljavna različica.');
