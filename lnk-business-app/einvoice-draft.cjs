@@ -36,4 +36,18 @@ function toXml(input,id){const d=normalize(input);if(!/^[0-9a-f-]{36}$/i.test(id
 // Prefix formula-like untrusted strings for spreadsheet safety.
 function csvCell(x){const s=String(x??'');return '"'+(/^[\s]*[=+@-]/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';}
 function toCsv(input,id){const d=normalize(input);return '\ufeff'+[['Status','Draft ID','Date','Due','Supplier','Buyer','Currency','Description','Quantity','Unit','Unit net','VAT category','VAT %','Line net','Document net','Document VAT','Document gross'],...d.lines.map((l,i)=>['DRAFT — NOT ISSUED',id,d.issue,d.due,d.supplier.name,d.buyer.name,'EUR',l.name,l.qty,l.unit,l.price,l.category,l.rate,l.net,i===0?d.totals.net:'',i===0?d.totals.vat:'',i===0?d.totals.gross:''])].map(r=>r.map(csvCell).join(';')).join('\r\n');}
-module.exports={normalize,toXml,toCsv};
+// Draft-only portable accounting package. Hash is integrity, not a signature.
+const {createHash}=require('node:crypto');
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+function accountingDraft(input,tenant,id,revision){
+ if(!uuid(tenant)||!uuid(id)||!Number.isInteger(revision)||revision<1||revision>2147483647)fail('Neveljavna različica.');
+ const payload={schema:'lnk.accounting.draft.v1',status:'draft',postingAllowed:false,sourceTenant:tenant,draftId:id,revision,document:normalize(input)};
+ return {...payload,sha256:createHash('sha256').update(JSON.stringify(payload)).digest('hex')};
+}
+function verifyAccountingDraft(input,expectedTenant){
+ if(!input||!uuid(expectedTenant)||input.sourceTenant!==expectedTenant||input.status!=='draft'||input.postingAllowed!==false||input.schema!=='lnk.accounting.draft.v1')fail('Neveljaven osnutek za računovodstvo.');
+ const expected=accountingDraft(input.document,input.sourceTenant,input.draftId,input.revision);
+ if(input.sha256!==expected.sha256||JSON.stringify(input.document)!==JSON.stringify(expected.document))fail('Vsebina osnutka se ne ujema.');
+ return {sourceKey:expected.sourceTenant+':'+expected.draftId+':'+expected.revision,document:expected.document,status:'draft',postingAllowed:false};
+}
+module.exports={normalize,toXml,toCsv,accountingDraft,verifyAccountingDraft};
