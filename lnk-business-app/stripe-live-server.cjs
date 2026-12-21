@@ -27,6 +27,12 @@ class StripeClient{
  if(!r.ok){console.warn('Stripe Live API status '+r.status);throw Error('Stripe connection unavailable')}
  const v=await r.json();if(v.livemode!==true)throw Error('Live object required');return v;
  }
+ async list(path){
+ if(typeof path!=='string'||!path.startsWith('invoice_payments?'))throw Error('Unsupported Stripe list');
+ const r=await fetch('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+this.key,'Stripe-Version':'2026-12-16.endive'},signal:AbortSignal.timeout(12000)});
+ if(!r.ok){console.warn('Stripe Live list status '+r.status);throw Error('Stripe connection unavailable');}
+ const v=await r.json();if(v.object!=='list'||!Array.isArray(v.data)||v.data.some(x=>x.livemode!==true))throw Error('Live list required');return v;
+ }
 }
 async function user(auth){
  if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9._-]+$/.test(auth))return null;
