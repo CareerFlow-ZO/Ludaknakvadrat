@@ -1,0 +1,9 @@
+const test=require('node:test'),a=require('node:assert/strict'),{resolveRecipient}=require('./ujp-recipient.cjs');
+// Synthetic account generated locally, never used for sending.
+function makeIban(n){const body=String(n).padStart(15,'0');let rem=0n;for(const x of body+'281800')rem=(rem*10n+BigInt(x))%97n;return 'SI'+String(98n-rem).padStart(2,'0')+body}
+function fixture(){const i=makeIban(123456);const row={TaxId:'SI12345678',AccountNo:i,RecipientBic:'UJPLSI20ICL',PaymentBic:'TESTSI20',Name:'QA TEST ONLY',ProrupIdent:'99999',IdentNo:'9999999999',Country:'SI'};return {registry:{environment:'test',Recipients:[row]},environment:'test',expectedTax:'12345678',expectedIban:i}}
+test('matches tax, account and public recipient route',()=>{const f=fixture(),r=resolveRecipient(f);a.equal(r.tax,'12345678');a.equal(r.iban,f.expectedIban);a.equal(r.recipientBic,'UJPLSI20ICL');a.equal(r.paymentBic,'TESTSI20XXX');a.ok(Object.isFrozen(r));});
+test('rejects duplicate or missing match',()=>{const f=fixture();f.registry.Recipients.push({...f.registry.Recipients[0]});a.throws(()=>resolveRecipient(f),/ambiguous/);f.registry.Recipients=[];a.throws(()=>resolveRecipient(f),/ambiguous/);});
+test('rejects wrong tax, IBAN, check digit or recipient code',()=>{const f=fixture();for(const extra of [{expectedTax:'11111111'},{expectedIban:makeIban(888)},{expectedIban:'SI00000000000000000'},{expectedProrupIdent:'88888'}])a.throws(()=>resolveRecipient({...f,...extra}));});
+test('rejects cross-environment and incorrect BIC',()=>{const f=fixture();a.throws(()=>resolveRecipient({...f,environment:'production'}));f.registry.Recipients[0].RecipientBic='UJPLSI2DICL';a.throws(()=>resolveRecipient(f));});
+test('same tax with another account cannot redirect selected recipient',()=>{const f=fixture();f.registry.Recipients.push({...f.registry.Recipients[0],AccountNo:makeIban(2222),Name:'OTHER'});a.equal(resolveRecipient(f).name,'QA TEST ONLY');});
