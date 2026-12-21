@@ -1,0 +1,3 @@
+# Isolated DEMO verifier dependencies; not a production deployment.
+lxml==6.1.1
+cryptography==50.0.0
