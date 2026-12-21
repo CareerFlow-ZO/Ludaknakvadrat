@@ -1,0 +1,13 @@
+const test=require('node:test');const assert=require('node:assert/strict');
+const {preflight,verifyAccountingIdentity}=require('./accounting-link-check.cjs');
+const tenantId='11111111-1111-4111-8111-111111111111',uid='22222222-2222-4222-8222-222222222222';
+const args={businessAuth:'Bearer business.token',accountingAuth:'Bearer accounting.token',tenantId};
+const deps={businessUser:async()=>({id:uid,email_confirmed_at:'confirmed'}),workspaceForOwner:async()=>({tenant_id:tenantId,member_role:'owner',country_code:'SI'}),accountingIdentity:async()=>({id:uid,companyConfigured:true})};
+test('valid independent identities never grant access or create links',async()=>assert.deepEqual(await preflight(args,deps),{status:200,body:{state:'both_accounts_verified',linked:false,invoiceAccess:false}}));
+test('invalid token is rejected before fetching data',async()=>assert.equal((await preflight({...args,accountingAuth:''},{businessUser:()=>{throw Error('must not call')}})).status,400));
+test('client cannot authorize company',async()=>assert.equal((await preflight(args,{...deps,workspaceForOwner:async()=>({tenant_id:tenantId,member_role:'client',country_code:'SI'})})).status,403));
+test('different company denied',async()=>assert.equal((await preflight(args,{...deps,workspaceForOwner:async()=>({tenant_id:uid,member_role:'owner',country_code:'SI'})})).status,403));
+test('unverified accounting identity denied',async()=>assert.equal((await preflight(args,{...deps,accountingIdentity:async()=>null})).status,401));
+test('accounting settings required',async()=>assert.equal((await preflight(args,{...deps,accountingIdentity:async()=>({id:uid,companyConfigured:false})})).status,409));
+test('accounting DB errors fail closed',async()=>assert.equal((await preflight(args,{...deps,accountingIdentity:async()=>{throw Error('connection failed')}})).status,503));
+test('accounting query is scoped to verified user, rejects mismatched row',async()=>{let calls=[];const data=[{id:uid,email_confirmed_at:'yes'},[{user_id:tenantId}]];const result=await verifyAccountingIdentity(args.accountingAuth,'sb_publishable_example',async(url,options)=>{calls.push(url);assert.equal(options.headers.Authorization,args.accountingAuth);return {ok:true,json:async()=>data.shift()}});assert.equal(result.companyConfigured,false);assert.ok(calls[1].includes('user_id=eq.'+uid));});
