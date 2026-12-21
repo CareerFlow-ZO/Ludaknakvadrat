@@ -1,9 +1,16 @@
 // Server-only transactional trial reminder; never sends marketing. A scheduled Stripe event
 // arrives three days before trial end. Restrict retries to the Resend idempotency window.
 const ORIGIN='https://app.lnkbusiness.eu';
-function configured(){return process.env.LNK_LIVE_TRIAL_REMINDER_ENABLED==='true'&&/^re_[A-Za-z0-9_]+$/.test(process.env.LNK_LIVE_RESEND_KEY||'')&&/^[^\r\n<>@ ]+@(?:[a-z0-9-]+\.)*lnkdigital\.com$/i.test(process.env.LNK_LIVE_RESEND_FROM||'')}
+function provider(){return process.env.LNK_LIVE_TRIAL_REMINDER_PROVIDER||'resend'}
+function configured(){
+ if(process.env.LNK_LIVE_TRIAL_REMINDER_ENABLED!=='true')return false;
+ if(provider()==='stripe')return true; // Stripe Dashboard trial reminders and customer portal verified separately.
+ if(provider()!=='resend')return false;
+ return /^re_[A-Za-z0-9_]+$/.test(process.env.LNK_LIVE_RESEND_KEY||'')&&/^[^\r\n<>@ ]+@(?:[a-z0-9-]+\.)*lnkdigital\.com$/i.test(process.env.LNK_LIVE_RESEND_FROM||'')}
 async function remind({stripe,subscription,event,plan,mapping,now=Math.floor(Date.now()/1000),send=fetch}){
  if(!['applied','duplicate','stale'].includes(mapping))return 'unmapped';
+ // Stripe-managed mode never sends a duplicate Resend email or requires its API key.
+ if(configured()&&provider()==='stripe')return 'stripe_managed';
  const s=subscription,original=event.data?.object;
  if(s.status!=='trialing'||s.cancel_at_period_end===true||s.cancel_at!=null||!Number.isSafeInteger(s.trial_end)||s.trial_end!==original?.trial_end||s.trial_end<=now)return 'not_due';
  if(!Number.isSafeInteger(event.created)||now-event.created>23*3600||now-event.created< -300||s.trial_end-event.created<2*86400||s.trial_end-event.created>4*86400)throw Error('Trial reminder outside safe delivery window');
