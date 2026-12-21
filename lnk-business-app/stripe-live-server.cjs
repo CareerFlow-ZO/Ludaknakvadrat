@@ -11,9 +11,10 @@ const PRICE=Object.freeze({
 });
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const id=(v,p)=>typeof v==='string'&&new RegExp('^'+p+'[A-Za-z0-9]+$').test(v);
-function config(webhookOnly=false){
+function pilotUser(u){const email=process.env.LNK_STRIPE_LIVE_PILOT_EMAIL;return process.env.LNK_STRIPE_LIVE_PILOT_ENABLED==='true'&&typeof email==='string'&&email.length>3&&!!u?.email_confirmed_at&&typeof u.email==='string'&&u.email.trim().toLowerCase()===email.trim().toLowerCase();}
+function config(webhookOnly=false,pilot=false){
  const key=process.env.LNK_STRIPE_LIVE_KEY, service=process.env.LNK_LIVE_BILLING_BRIDGE_KEY, webhook=process.env.LNK_STRIPE_LIVE_WEBHOOK_SECRET;
- if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_WEBHOOK_ENABLED!=='true'||(!webhookOnly&&(!reminder.configured()||process.env.LNK_STRIPE_LIVE_ENABLED!=='true'||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true'||!id(process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG,'bpc_')))||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
+ if(process.env.VERCEL_ENV!=='production'||process.env.LNK_STRIPE_LIVE_WEBHOOK_ENABLED!=='true'||(!webhookOnly&&(!reminder.configured()||(process.env.LNK_STRIPE_LIVE_ENABLED!=='true'&&!(pilot&&process.env.LNK_STRIPE_LIVE_PILOT_ENABLED==='true'&&!!process.env.LNK_STRIPE_LIVE_PILOT_EMAIL))||process.env.LNK_WORKSPACE_LIVE_ENABLED!=='true'||!id(process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG,'bpc_')))||!/^rk_live_[A-Za-z0-9]+$/.test(key||'')||!/^[a-f0-9]{64}$/.test(service||'')||!/^whsec_[A-Za-z0-9]+$/.test(webhook||''))return null;
  return {key,service,webhook};
 }
 class StripeClient{
@@ -25,6 +26,12 @@ class StripeClient{
  const r=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers,body:params?new URLSearchParams(params):undefined,signal:AbortSignal.timeout(12000)});
  if(!r.ok){console.warn('Stripe Live API status '+r.status);throw Error('Stripe connection unavailable')}
  const v=await r.json();if(v.livemode!==true)throw Error('Live object required');return v;
+ }
+ async list(path){
+ if(typeof path!=='string'||!path.startsWith('invoice_payments?'))throw Error('Unsupported Stripe list');
+ const r=await fetch('https://api.stripe.com/v1/'+path,{headers:{Authorization:'Bearer '+this.key,'Stripe-Version':'2026-12-16.endive'},signal:AbortSignal.timeout(12000)});
+ if(!r.ok){console.warn('Stripe Live list status '+r.status);throw Error('Stripe connection unavailable');}
+ const v=await r.json();if(v.object!=='list'||!Array.isArray(v.data)||v.data.some(x=>x.livemode!==true))throw Error('Live list required');return v;
  }
 }
 async function user(auth){
@@ -59,4 +66,4 @@ function choice(plan,interval){return Object.hasOwn(PRICE,plan)&&Object.hasOwn(P
 function validPrice(p,plan,interval){const x=choice(plan,interval);return !!x&&p.id===x[0]&&p.livemode===true&&p.active===true&&p.currency==='eur'&&p.unit_amount===x[1]&&p.tax_behavior==='inclusive'&&p.recurring?.interval===interval&&p.recurring?.interval_count===1}
 function planForPrice(p){for(const [plan,intervals] of Object.entries(PRICE))for(const [interval,x] of Object.entries(intervals))if(p===x[0])return {plan,interval};return null;}
 function sessionURL(s,c){if(s.livemode!==true||s.customer!==c||s.mode!=='subscription'||s.status!=='open'||!id(s.id,'cs_live_'))return null;try{const u=new URL(s.url);return u.protocol==='https:'&&u.hostname==='checkout.stripe.com'&&!u.username&&!u.password&&!u.port?u.href:null}catch{return null}}
-module.exports={ORIGIN,PRICE,uuid,id,config,StripeClient,user,rpc,verifyWebhook,choice,validPrice,planForPrice,sessionURL,checkoutTrial,trialEligible,trialCheckoutParams,launchEnabled,launchEligible,validLaunchCoupon};
+module.exports={ORIGIN,PRICE,uuid,id,config,pilotUser,StripeClient,user,rpc,verifyWebhook,choice,validPrice,planForPrice,sessionURL,checkoutTrial,trialEligible,trialCheckoutParams,launchEnabled,launchEligible,validLaunchCoupon};

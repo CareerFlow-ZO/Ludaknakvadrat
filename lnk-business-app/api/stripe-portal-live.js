@@ -2,15 +2,16 @@
 const H=require('../stripe-live-server.cjs');
 const SB='https://flmjhgpofacfdetfvopr.supabase.co';
 const PUB='sb_publishable_4Ma4XQlWSHYQfrb8N2i3Lg_Alvq8vcU';
-const PORTAL_CONFIG=process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG;
 module.exports=async function(req,res){
+ const PORTAL_CONFIG=process.env.LNK_STRIPE_LIVE_PORTAL_CONFIG;
  res.setHeader('Cache-Control','no-store');const fail=(s,error)=>res.status(s).json({error});
  if(req.headers.origin!==H.ORIGIN)return fail(403,'Origin not allowed');
  if(req.method!=='POST')return fail(405,'Method not allowed');
- const cfg=H.config();if(!cfg||!H.id(PORTAL_CONFIG,'bpc_'))return fail(503,'Produkcijski portal ni aktiviran.');
+ const globalCfg=H.config(),pilotCfg=globalCfg?null:H.config(false,true);if((!globalCfg&&!pilotCfg)||!H.id(PORTAL_CONFIG,'bpc_'))return fail(503,'Produkcijski portal ni aktiviran.');
  if(!H.uuid(req.body?.tenant))return fail(400,'Neveljavna zahteva.');
  try{
  const u=await H.user(req.headers.authorization);if(!u)return fail(401,'Prijava je obvezna.');
+ const cfg=globalCfg||(H.pilotUser(u)?pilotCfg:null);if(!cfg)return fail(403,'Portal še ni javno aktiviran.');
  const r=await fetch(SB+'/rest/v1/rpc/lnk_live_portal_customer_live',{method:'POST',headers:{apikey:PUB,Authorization:req.headers.authorization,'Content-Type':'application/json'},body:JSON.stringify({p_tenant:req.body.tenant}),signal:AbortSignal.timeout(8000)});
  if(!r.ok)return fail(403,'Dostop ni dovoljen.');
  const customer=await r.json();if(!H.id(customer,'cus_'))return fail(403,'Samo lastnik naročnine.');
