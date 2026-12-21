@@ -12,6 +12,7 @@ function attachment(item){
 }
 function makePacket(envelope,invoice){
  const Envelope=attachment(envelope),attachment0=attachment(invoice);
+ check(!/LNK TEST ONLY/i.test(envelope.bytes.toString('utf8')),'Test-only envelope cannot be submitted');
  check(Envelope.FileName!==attachment0.FileName&&/\.env$/i.test(Envelope.FileName)&&/\.xml$/i.test(attachment0.FileName),'Invalid invoice packet');
  // Drafts from the existing draft export are deliberately never accepted.
  check(!/DRAFT-|OSNUTEK/i.test(invoice.bytes.toString('utf8')),'Draft cannot be sent');
