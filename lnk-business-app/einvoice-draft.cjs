@@ -50,4 +50,10 @@ function verifyAccountingDraft(input,expectedTenant){
  if(input.sha256!==expected.sha256||JSON.stringify(input.document)!==JSON.stringify(expected.document))fail('Vsebina osnutka se ne ujema.');
  return {sourceKey:expected.sourceTenant+':'+expected.draftId+':'+expected.revision,document:expected.document,status:'draft',postingAllowed:false};
 }
-module.exports={normalize,toXml,toCsv,accountingDraft,verifyAccountingDraft};
+function normalizeIssuer(input){
+ if(!input||typeof input!=='object')fail('Podatki izdajatelja manjkajo.');
+ const supplier=party(input.supplier,'Izdajatelj');
+ if(supplier.country!=='SI'||!/^\d{8}$/.test(supplier.tax)||!/^\d{4}$/.test(supplier.postal)||supplier.vat&&supplier.vat!=='SI'+supplier.tax)fail('Preverite slovensko davčno številko, poštno številko in ID za DDV.');
+ return {supplier,iban:iban(input.iban)};
+}
+module.exports={normalizeIssuer,normalize,toXml,toCsv,accountingDraft,verifyAccountingDraft};
