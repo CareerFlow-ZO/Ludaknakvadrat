@@ -3,6 +3,11 @@
 // Official references: NN 1/2009 art.3 (OIB); Porezna specification 12.03.2026
 // HR-TB-2, BT-158/HR-BR-25; Porezna KPD 2025 notice (changes 01.01.2027).
 const {createHash}=require('node:crypto');
+const catalog=require('./kpd-2025-codes.json');
+const codes2026=new Set(catalog.base);
+const codes2027=new Set(catalog.base);
+for(const c of catalog.removed)codes2027.delete(c);
+for(const c of catalog.added)codes2027.add(c);
 const fail=s=>{throw Error(s)};
 function str(v,label,max=160,required=true){if(v==null&&!required)return '';if(typeof v!=='string')fail(label+' nije ispravno.');v=v.trim();if((required&&!v)||v.length>max||/[\x00-\x1f\x7f\ufffe\uffff\ud800-\udfff]/u.test(v))fail(label+' nije ispravno.');return v}
 function oib(v){v=str(v,'OIB',11);if(!/^\d{11}$/.test(v))fail('OIB mora imati 11 znamenki.');let a=10;for(const c of v.slice(0,10)){a=(a+Number(c))%10;if(a===0)a=10;a=(2*a)%11;}if((11-a)%10!==Number(v[10]))fail('OIB: neispravna kontrolna znamenka.');return v}
@@ -10,19 +15,22 @@ function iban(v){v=str(v,'IBAN',21).replace(/ /g,'').toUpperCase();if(!/^HR\d{19
 function date(v,label){v=str(v,label,10);if(!/^20\d\d-\d\d-\d\d$/.test(v))fail(label+' nije ispravan.');const d=new Date(v+'T00:00:00Z');if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==v)fail(label+' nije ispravan.');return v}
 function party(p,label){if(!p||p.country!=='HR')fail(label+': domaći HR subjekt je obvezan.');const tax=oib(p.oib);if(typeof p.vatRegistered!=='boolean')fail(label+': navedite status PDV-a.');const vat=str(p.vatId,label+' PDV ID',13,false);if((p.vatRegistered&&vat!=='HR'+tax)||(!p.vatRegistered&&vat))fail(label+': nesukladan PDV ID.');const postal=str(p.postal,'Poštanski broj',5);if(!/^\d{5}$/.test(postal))fail('Neispravan poštanski broj.');return {country:'HR',oib:tax,vatRegistered:p.vatRegistered,vatId:vat,name:str(p.name,label+' naziv'),street:str(p.street,label+' adresa'),city:str(p.city,label+' grad'),postal}}
 function kpd(v){v=str(v,'KPD 2025',8);if(/^\d{6}$/.test(v))v=v.replace(/^(\d{2})(\d{2})(\d{2})$/,'$1.$2.$3');if(!/^\d{2}\.\d{2}\.\d{2}$/.test(v))fail('KPD mora imati šest znamenki.');return v}
+function catalogRelease(issue){const y=issue.slice(0,4);if(!['2026','2027'].includes(y))fail('KPD katalog za godinu računa nije provjeren.');return y}
+function validateKpd(v,release){const code=kpd(v);if(!(release==='2026'?codes2026:codes2027).has(code))fail('KPD '+code+' ne postoji u katalogu za '+release+'.');return code}
 function fixed(v,s,max,label,positive=false){v=str(v,label,20);if(!new RegExp('^\\d{1,9}(?:\\.\\d{1,'+s+'})?$').test(v))fail(label+' nije ispravno.');const [a,b='']=v.split('.'),n=BigInt(a)*10n**BigInt(s)+BigInt(b.padEnd(s,'0'));if(n>BigInt(max)*10n**BigInt(s)||(positive&&n===0n))fail(label+' izvan raspona.');return n}
 function fmt(n,s=2){const b=10n**BigInt(s);return (n/b)+'.'+(n%b).toString().padStart(s,'0')}
 function normalize(d){
  if(!d||typeof d!=='object'||Array.isArray(d))fail('Nacrt nedostaje.');
  const supplier=party(d.supplier,'Izdavatelj'),buyer=party(d.buyer,'Kupac');if(supplier.oib===buyer.oib)fail('Izdavatelj i kupac moraju biti različiti.');
  const issue=date(d.issue,'Datum računa'),due=date(d.due,'Rok plaćanja'),supply=date(d.supply,'Datum isporuke');if(due<issue||supply>issue)fail('Provjerite datume isporuke i plaćanja.');
+ const release=catalogRelease(issue);
  if(d.currency!=='EUR')fail('Samo EUR je podržan.');
  const process=str(d.process,'Poslovni proces',3);if(!['P1','P2','P3'].includes(process))fail('Podržani su samo osnovni računi P1–P3.');
  const reference=str(d.reference,'Ugovor ili narudžbenica',80);
  if(!Array.isArray(d.lines)||d.lines.length<1||d.lines.length>100)fail('Dodajte od 1 do 100 stavki.');
  let net=0n;const buckets=new Map();
  const lines=d.lines.map((l,i)=>{if(!l||typeof l!=='object')fail('Neispravna stavka.');
- const name=str(l.name,'Opis '+(i+1),240),code=kpd(l.kpd),q=fixed(l.qty,3,1000000,'Količina',true),p=fixed(l.price,4,10000000,'Cijena'),rate=fixed(l.rate,2,100,'PDV stopa'),category=str(l.category,'PDV kategorija',2),reason=str(l.reason,'Razlog oslobođenja',240,false),unit=str(l.unit||'C62','Jedinica',3);
+ const name=str(l.name,'Opis '+(i+1),240),code=validateKpd(l.kpd,release),q=fixed(l.qty,3,1000000,'Količina',true),p=fixed(l.price,4,10000000,'Cijena'),rate=fixed(l.rate,2,100,'PDV stopa'),category=str(l.category,'PDV kategorija',2),reason=str(l.reason,'Razlog oslobođenja',240,false),unit=str(l.unit||'C62','Jedinica',3);
  if(!['C62','HUR','DAY','KGM','LTR','MTR','MTK','MTQ','MON'].includes(unit))fail('Jedinica nije podržana.');
  let hrTax;
  if(category==='S'){if(!supplier.vatRegistered||![2500n,1300n,500n].includes(rate)||reason)fail('Neispravna obračunata stopa PDV-a.');hrTax='HR:PDV'+String(rate/100n)}
@@ -33,7 +41,7 @@ function normalize(d){
  });
  if(net<=0n||net>99999999999n)fail('Ukupni iznos izvan raspona.');
  let vat=0n;const taxes=[...buckets.values()].map(b=>{const t=(b.net*b.rate+5000n)/10000n;vat+=t;return {category:b.category,rate:fmt(b.rate),hrTax:b.hrTax,reason:b.reason,net:fmt(b.net),tax:fmt(t)};});
- return {schema:'lnk.hr.einvoice.draft.v1',country:'HR',status:'draft',issuanceAllowed:false,submissionAllowed:false,kpdCatalog:'KPD-2025',kpdRelease:issue<'2027-01-01'?'2026':'2027',kpdValidation:'format_only',currency:'EUR',supplier,buyer,issue,due,supply,process,reference,iban:iban(d.iban),lines,taxes,totals:{net:fmt(net),vat:fmt(vat),gross:fmt(net+vat)}};
+ return {schema:'lnk.hr.einvoice.draft.v1',country:'HR',status:'draft',issuanceAllowed:false,submissionAllowed:false,kpdCatalog:'KPD-2025',kpdRelease:release,kpdValidation:'catalog_membership',currency:'EUR',supplier,buyer,issue,due,supply,process,reference,iban:iban(d.iban),lines,taxes,totals:{net:fmt(net),vat:fmt(vat),gross:fmt(net+vat)}};
 }
 const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[x]));
 const tag=(n,v)=>'<'+n+'>'+esc(v)+'</'+n+'>',money=(n,v)=>'<cbc:'+n+' currencyID="EUR">'+esc(v)+'</cbc:'+n+'>';
