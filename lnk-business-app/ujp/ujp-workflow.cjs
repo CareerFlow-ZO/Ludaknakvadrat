@@ -12,7 +12,7 @@ function attachment(item){
 }
 function makePacket(envelope,invoice){
  const Envelope=attachment(envelope),attachment0=attachment(invoice);
- check(Envelope.FileName!==attachment0.FileName&&/\.xml$/i.test(Envelope.FileName)&&/\.xml$/i.test(attachment0.FileName),'Invalid invoice packet');
+ check(Envelope.FileName!==attachment0.FileName&&/\.env$/i.test(Envelope.FileName)&&/\.xml$/i.test(attachment0.FileName),'Invalid invoice packet');
  // Drafts from the existing draft export are deliberately never accepted.
  check(!/DRAFT-|OSNUTEK/i.test(invoice.bytes.toString('utf8')),'Draft cannot be sent');
  const Body={Envelope,Attachments:[attachment0]};
@@ -32,19 +32,20 @@ async function advance({transport,store,authorize,validate,tenant,invoiceId,pack
  check(row&&row.digest===packet.digest,'Archive missing or changed');
  if(!['ready','accepted'].includes(row.state))return row;
  await transport.withSession(async session=>{
+   check(typeof session==='string'&&session.length>0&&session.length<=50,'Invalid UJP session');
    const header={SessionId:session,SenderId:'',ReceiverId:''};
    if(row.state==='ready'){
      check(await store.cas(tenant,invoiceId,row,'sending',{}),'Concurrent operation');
      // A timeout leaves sending state: reconcile, never blindly resubmit.
      const result=await transport.sendInvoice({Header:header,Body:packet.Body});
      const s=status(result,['OK','Warning','Error']);
-     if(s==='Error')await store.cas(tenant,invoiceId,{...row,state:'sending'},'rejected',{});
-     else await store.cas(tenant,invoiceId,{...row,state:'sending'},s==='Warning'?'review':'accepted',{providerId:packetId(result.InvoiceId)});
+     if(s==='Error')check(await store.cas(tenant,invoiceId,{...row,state:'sending'},'rejected',{}),'Archive update failed; reconcile');
+     else check(await store.cas(tenant,invoiceId,{...row,state:'sending'},s==='Warning'?'review':'accepted',{providerId:packetId(result.InvoiceId)}),'Archive update failed; reconcile');
    }else{
      check(await store.cas(tenant,invoiceId,row,'committing',{}),'Concurrent operation');
      const result=await transport.commitInvoice({Header:header,Body:{PacketId:packetId(row.providerId)}});
      const s=status(result,['OK','AlreadyCommited','Error']);
-     await store.cas(tenant,invoiceId,{...row,state:'committing'},s==='Error'?'commit_review':'submitted',{});
+     check(await store.cas(tenant,invoiceId,{...row,state:'committing'},s==='Error'?'commit_review':'submitted',{}),'Archive update failed; reconcile');
    }
  });
  return store.get(tenant,invoiceId);
