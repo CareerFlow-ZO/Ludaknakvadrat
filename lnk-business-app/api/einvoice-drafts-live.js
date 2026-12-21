@@ -30,9 +30,9 @@ module.exports=async(req,res)=>{
   const rows=await rpc(auth,'lnk_live_einvoice_save',{...p,p_document:document,p_id:b.id??null,p_revision:b.revision??null});
   return res.status(200).json({draft:rows[0]});
  }
- if(!H.uuid(b.id)||!['xml','csv'].includes(b.format))return fail(400,'Neveljavna oblika.');
+ if(!H.uuid(b.id)||!['xml','csv','json'].includes(b.format))return fail(400,'Neveljavna oblika.');
  const [row]=await rpc(auth,'lnk_live_einvoice_get',{...p,p_id:b.id});if(!row)return fail(404,'Osnutek ni na voljo.');
- const content=b.format==='xml'?D.toXml(row.document,row.id):D.toCsv(row.document,row.id);
- return res.status(200).json({content,filename:'OSNUTEK-'+row.id+'.'+b.format,mime:b.format==='xml'?'application/xml':'text/csv'});
+ const content=b.format==='xml'?D.toXml(row.document,row.id):b.format==='csv'?D.toCsv(row.document,row.id):JSON.stringify(D.accountingDraft(row.document,b.tenant,row.id,row.revision),null,2);
+ return res.status(200).json({content,filename:'OSNUTEK-'+row.id+'.'+b.format,mime:b.format==='xml'?'application/xml':b.format==='csv'?'text/csv':'application/json'});
  }catch(e){return fail(e.status===403?403:e.status===409?409:502,'Osnutka ni mogoče obdelati. Preverite dostop ali ponovno naložite seznam.');}
 };
