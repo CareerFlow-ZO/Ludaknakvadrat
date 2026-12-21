@@ -3,11 +3,12 @@ module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');const fail=(code,error)=>res.status(code).json({error});
  if(req.headers.origin!==H.ORIGIN)return fail(403,'Origin not allowed');
  if(req.method!=='POST')return fail(405,'Method not allowed');
- const cfg=H.config();if(!cfg)return fail(503,'Stripe Live ni aktiviran.');
+ const globalCfg=H.config(),pilotCfg=globalCfg?null:H.config(false,true);if(!globalCfg&&!pilotCfg)return fail(503,'Stripe Live ni aktiviran.');
  const b=req.body;if(!b||!H.uuid(b.tenant)||typeof b.plan!=='string'||typeof b.interval!=='string')return fail(400,'Neveljavna zahteva.');
  const chosen=H.choice(b.plan,b.interval);if(!chosen)return fail(400,'Neveljaven paket.');
  try{
  const u=await H.user(req.headers.authorization);if(!u)return fail(401,'Prijava je obvezna.');
+ const cfg=globalCfg||(H.pilotUser(u)?pilotCfg:null);if(!cfg)return fail(403,'Spletno plačilo še ni javno aktivirano.');
  const trial=await H.checkoutTrial(req.headers.authorization,b.tenant);
  if(!trial)return fail(403,'Dostop ni dovoljen.');
  if(!['trial','expired','not_eligible'].includes(trial.trial_status))return fail(503,'Preizkusa ni mogoče preveriti.');
