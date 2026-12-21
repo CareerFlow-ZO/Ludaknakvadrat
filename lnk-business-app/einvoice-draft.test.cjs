@@ -1,0 +1,10 @@
+const test=require('node:test'),a=require('node:assert/strict'),D=require('./einvoice-draft.cjs');
+const id='a1000000-0000-4000-8000-000000000001';
+const doc=()=>({supplier:{name:'A & B',street:'A 1',city:'Ljubljana',postal:'1000',country:'SI',tax:'12345678',vat:'SI12345678'},buyer:{name:'<test>',street:'B 2',city:'Zagreb',postal:'10000',country:'HR',tax:'12345678',vat:'HR12345678901'},issue:'2026-12-21',due:'2026-12-31',lines:[{name:'Service',qty:'3',price:'12.3456',unit:'HUR',category:'S',rate:'22'},{name:'Item',qty:'1',price:'10',category:'S',rate:'9.5'}]});
+test('exact line rounding and VAT groups',()=>{let d=D.normalize(doc());a.deepEqual(d.totals,{net:'47.04',vat:'9.10',gross:'56.14'});a.equal(d.lines[0].net,'37.04');a.deepEqual(D.normalize(d),d)});
+test('XML escaped and clearly draft',()=>{let x=D.toXml(doc(),id);a.match(x,/DRAFT-/);a.match(x,/A &amp; B/);a.match(x,/&lt;test&gt;/);a.match(x,/<cbc:PayableAmount currencyID="EUR">56.14/);a.doesNotMatch(x,/CustomizationID/);});
+test('CSV formula injection and single document totals',()=>{let d=doc();d.lines[0].name='=1+1';let c=D.toCsv(d,id);a.ok(c.includes("'=1+1"));a.equal(c.split('56.14').length,2)});
+test('reverse charge validation',()=>{let d=doc();d.lines=[{name:'Service',qty:'1',price:'10',category:'AE',rate:'0',reason:'Reverse charge'}];a.equal(D.normalize(d).totals.vat,'0.00');d.buyer.vat='';a.throws(()=>D.normalize(d));});
+test('no arbitrary unsupported tax rates',()=>{let d=doc();d.lines[0].rate='20';a.throws(()=>D.normalize(d));});
+test('bad dates / quantities / IBAN rejected',()=>{for(const modify of [d=>d.issue='2026-02-31',d=>d.lines[0].qty='-1',d=>d.iban='SI00123456789012345',d=>d.lines[0].name='\u0000']){let d=doc();modify(d);a.throws(()=>D.normalize(d));}});
+test('prices recalculated rather than trusting submitted totals',()=>{let d=doc();d.totals={gross:'0'};a.equal(D.normalize(d).totals.gross,'56.14');});
