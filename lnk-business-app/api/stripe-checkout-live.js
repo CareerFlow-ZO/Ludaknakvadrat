@@ -12,11 +12,15 @@ module.exports=async function(req,res){
  if(!trial)return fail(403,'Dostop ni dovoljen.');
  if(!['trial','expired','not_eligible'].includes(trial.trial_status))return fail(503,'Preizkusa ni mogoče preveriti.');
  const applyLaunch=H.launchEligible(trial,b.interval);
- const [a]=await H.rpc(cfg.service,'lnk_live_checkout_reserve_live',{p_tenant:b.tenant,p_actor:u.id,p_plan:b.plan,p_interval:b.interval});if(!a||!H.uuid(a.attempt_id))return fail(403,'Dostop ni dovoljen.');
+ let [a]=await H.rpc(cfg.service,'lnk_live_checkout_reserve_live',{p_tenant:b.tenant,p_actor:u.id,p_plan:b.plan,p_interval:b.interval});if(!a||!H.uuid(a.attempt_id))return fail(403,'Dostop ni dovoljen.');
  const stripe=new H.StripeClient(cfg.key);let c=a.customer_id;
  if(a.session_id){
- const existing=await stripe.call('checkout/sessions/'+a.session_id);const url=H.sessionURL(existing,c);
- return url?res.status(200).json({url}):fail(409,'Produkcijska seja je zaključena ali potekla. Potrebna je uskladitev.');
+ const existing=await stripe.call('checkout/sessions/'+a.session_id);const url=existing.id===a.session_id?H.sessionURL(existing,c):null;
+ if(url)return res.status(200).json({url});
+ if(existing.id!==a.session_id||existing.livemode!==true||existing.customer!==c||existing.mode!=='subscription'||existing.status!=='expired'||existing.subscription||existing.payment_status!=='unpaid')return fail(409,'Produkcijska seja je že zaključena ali je potrebna uskladitev.');
+ const [next]=await H.rpc(cfg.service,'lnk_live_checkout_retry_expired_live',{p_tenant:b.tenant,p_actor:u.id,p_attempt:a.attempt_id,p_session:a.session_id,p_customer:c});
+ if(!next||!H.uuid(next.attempt_id)||next.customer_id!==c||next.session_id!==null||next.attempt_id===a.attempt_id)throw Error('Retry mapping invalid');
+ a=next;
  }
  const p=await stripe.call('prices/'+chosen[0]);if(!H.validPrice(p,b.plan,b.interval))return fail(503,'Produkcijska cena ni veljavna.');
  const discount={};
