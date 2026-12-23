@@ -25,6 +25,6 @@ async function request(action){if(!ctx||busy)return;const c=ctx,g=gen;let docume
  else{if(j.status!=='draft'||j.submissionAllowed!==false||j.mime!=='application/xml'||typeof j.content!=='string')throw Error('Neočekivan odgovor.');const url=URL.createObjectURL(new Blob([j.content],{type:'application/xml'})),a=el('a');a.href=url;a.download='NACRT-HR.xml';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('hrStatus').textContent='XML nacrt preuzet. Nije izdan niti fiskaliziran.';}
  }catch(e){if(gen===g)$('hrStatus').textContent=e.message||'Pregled nije dostupan.';}finally{if(gen===g)setBusy(false);}}
 function close(){gen++;ctx=null;setBusy(false);reset();$('hrNav').hidden=true;$('hrPanel').hidden=true;}
-function open(c){if(!c||c.country!=='HR'||!['owner','admin','accountant'].includes(c.role)){close();return;}if(ctx?.tenant===c.tenant&&ctx.role===c.role){ctx=c;return;}close();ctx=c;reset();$('hrNav').hidden=false;}
+function open(c){if(!c||c.draftEnabled!==true||c.country!=='HR'||!['owner','admin','accountant'].includes(c.role)){close();return;}if(ctx?.tenant===c.tenant&&ctx.role===c.role){ctx=c;return;}close();ctx=c;reset();$('hrNav').hidden=false;}
 function init(){$('hrForm').onsubmit=e=>{e.preventDefault();request('preview')};$('hrForm').oninput=clearResult;$('hrAdd').onclick=()=>{addLine();clearResult()};$('hrReset').onclick=reset;$('hrXml').onclick=()=>{if($('hrForm').reportValidity())request('xml')}}
 init();close();return {open,close};})();
