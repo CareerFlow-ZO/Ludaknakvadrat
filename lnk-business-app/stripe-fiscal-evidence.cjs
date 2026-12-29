@@ -44,7 +44,7 @@ async function inspectPaidInvoice({stripe,invoiceId,subscriptionId,customerId,li
    evidence.sort((a,b)=>a.paymentId.localeCompare(b.paymentId));
    // Stable invoice-level key across retries and event IDs. Durable unique constraint
    // is still required before this evidence can be used by a fiscal outbox.
-   return {state:'card_payment_candidate',idempotencyKey:'stripe-invoice:'+invoiceId,
+   return {state:'card_payment_candidate',livemode,idempotencyKey:'stripe-invoice:'+invoiceId,
       evidenceHash:createHash('sha256').update(JSON.stringify(evidence)).digest('hex'),invoiceId,subscriptionId,customerId,amount:total,currency:'eur',evidence};
   }
   const next=list.data.at(-1)?.id;if(!id(next,'inpay_')||next===cursor)throw Error('Invalid pagination');cursor=next;
